@@ -274,40 +274,7 @@ describe('generate-release-notes.mjs and CHANGELOG.md', () => {
 describe('update-homebrew-tap.sh', () => {
   const armSha = 'a'.repeat(64);
   const intelSha = 'b'.repeat(64);
-  const oldArmSha = '1'.repeat(64);
-  const oldIntelSha = '2'.repeat(64);
-
-  const sampleCask = `cask "clawwork" do
-  arch arm: "arm64", intel: "x64"
-
-  version "0.0.16"
-  sha256 arm:   "${oldArmSha}",
-         intel: "${oldIntelSha}"
-
-  url "https://github.com/clawwork-ai/clawwork/releases/download/v#{version}/ClawWork-#{version}-mac-#{arch}.dmg"
-  name "ClawWork"
-  desc "Desktop client for OpenClaw"
-  homepage "https://github.com/clawwork-ai/clawwork"
-
-  livecheck do
-    url :url
-    strategy :github_latest
-  end
-
-  depends_on macos: ">= :sonoma"
-
-  app "ClawWork.app"
-
-  postflight do
-    system_command "xattr", args: ["-cr", "#{appdir}/ClawWork.app"]
-  end
-
-  zap trash: [
-    "~/Library/Application Support/ClawWork",
-    "~/Library/Preferences/com.clawwork.app.plist",
-  ]
-end
-`;
+  const sampleCask = readFileSync(path.join(testDir, 'fixtures/clawwork.rb'), 'utf8');
 
   function createTapFixture(): { tapDir: string; caskPath: string; binDir: string } {
     const dir = makeTempDir('clawwork-tap-');
@@ -360,7 +327,7 @@ if (q === ".name") {
     return { tapDir, caskPath, binDir };
   }
 
-  it('updates version, sha256, and canonical repo slug in-place while preserving livecheck and zap stanzas', () => {
+  it('updates version, sha256, and canonical repo slug in-place while preserving the other cask stanzas', () => {
     const { tapDir, caskPath, binDir } = createTapFixture();
     execFileSync('bash', [updateTapScript], {
       cwd: repoRoot,
@@ -384,6 +351,9 @@ if (q === ".name") {
     expect(updated).not.toContain('clawwork-ai/clawwork');
     expect(updated).toContain('livecheck do\n    url :url\n    strategy :github_latest\n  end');
     expect(updated).toContain('depends_on macos: ">= :sonoma"');
+    expect(updated).toContain(
+      '  postflight_steps do\n    run "/usr/bin/xattr", args: ["-cr", "{{appdir}}/ClawWork.app"]\n  end',
+    );
     expect(updated).toContain('zap trash: [\n    "~/Library/Application Support/ClawWork",');
   });
 
